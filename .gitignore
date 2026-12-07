@@ -1,0 +1,6 @@
+# Large generated lists and local state (not needed for the website)
+*.csv
+*.csv.*
+build_checked.txt
+ejuz_state.json
+__pycache__/

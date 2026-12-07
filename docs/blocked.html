@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nerādāmās saites · Nākamais ej.uz</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { background: #f4f4f2; color: #1c1c1c; }
+  header {
+    position: sticky; top: 0; display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+    background: #1d2a3a; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  }
+  .brand { font-weight: 700; font-size: 18px; white-space: nowrap; color: #fff; text-decoration: none; }
+  .info { flex: 1; min-width: 0; }
+  .title { font-size: 15px; }
+  .status { font-size: 13px; color: #b9c3cf; }
+  .status.error { color: #ffb4a8; }
+  input, select {
+    padding: 7px 9px; border-radius: 6px; border: 1px solid #4a5a6e;
+    background: #24344a; color: #fff; font: inherit; font-size: 14px;
+  }
+  input { width: 220px; }
+  input::placeholder { color: #8e9bab; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .note { color: #5b6470; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden;
+          box-shadow: 0 1px 2px rgba(0,0,0,.08); table-layout: fixed; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #ececea; font-size: 14px; }
+  th { background: #fafaf8; font-weight: 600; color: #444; }
+  th:nth-child(1), td:nth-child(1) { width: 90px; }
+  th:nth-child(3), td:nth-child(3) { width: 190px; }
+  td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #f7f9fc; }
+  a { color: #1a5fb4; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  .tag.frame { background: #fdecd2; color: #7a4b00; }
+  .tag.http { background: #e3ecfa; color: #1f4a8a; }
+  .empty { text-align: center; color: #5b6470; padding: 40px 0; }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; }
+    .info { flex-basis: 100%; order: 3; }
+    input { flex: 1; width: auto; }
+    th:nth-child(3), td:nth-child(3) { width: 110px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./">ej.uz</a>
+  <div class="info">
+    <div class="title">Saites, kuras nevar parādīt rāmī</div>
+    <div class="status" id="status">Ielādē…</div>
+  </div>
+  <input id="search" type="search" placeholder="Meklēt kodu vai adresi" autocomplete="off" spellcheck="false">
+  <select id="reason" aria-label="Iemesls">
+    <option value="">Visi iemesli</option>
+    <option value="frame">Lapa aizliedz rāmi</option>
+    <option value="http">Tikai http://</option>
+  </select>
+</header>
+<main>
+  <p class="note">
+    Šīs saites darbojas, bet galvenajā lapā tās netiek rādītas: vai nu pati lapa neļauj sevi rādīt
+    citas lapas rāmī, vai arī tā darbojas tikai ar <code>http://</code>, ko pārlūks neļauj rādīt
+    drošā (https) lapā. Klikšķini uz saites, lai to atvērtu jaunā cilnē.
+  </p>
+  <table>
+    <thead><tr><th>Kods</th><th>Saite</th><th>Iemesls</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const REASONS = { frame: "Lapa aizliedz rāmi", http: "Tikai http://" };
+let links = [];
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const reason = $("reason").value;
+  const shown = links.filter(l =>
+    (!reason || l.reason === reason) &&
+    (!q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q)));
+
+  const frag = document.createDocumentFragment();
+  for (const l of shown) {
+    const tr = document.createElement("tr");
+
+    const code = document.createElement("td");
+    code.textContent = l.code;
+
+    const link = document.createElement("td");
+    const a = document.createElement("a");
+    a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.textContent = l.url; a.title = l.url;
+    link.append(a);
+
+    const why = document.createElement("td");
+    const tag = document.createElement("span");
+    tag.className = "tag " + l.reason;
+    tag.textContent = REASONS[l.reason] || l.reason;
+    why.append(tag);
+
+    tr.append(code, link, why);
+    frag.append(tr);
+  }
+  $("rows").replaceChildren(frag);
+
+  const n = v => v.toLocaleString("lv-LV");
+  $("status").textContent = shown.length === links.length
+    ? `${n(links.length)} saites`
+    : `Rāda ${n(shown.length)} no ${n(links.length)} saitēm`;
+  $("empty").hidden = shown.length > 0;
+  $("empty").textContent = links.length ? "Nekas neatbilst meklētajam." : "Saraksts ir tukšs.";
+}
+
+$("search").addEventListener("input", render);
+$("reason").addEventListener("change", render);
+
+(async () => {
+  try {
+    const res = await fetch("blocked.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    links = ((await res.json()).links || [])
+      .sort((a, b) => a.code.localeCompare(b.code, "lv"));
+  } catch (e) {
+    $("status").textContent = "Neizdevās ielādēt blocked.json. Izveido to ar build_links.py.";
+    $("status").classList.add("error");
+    $("empty").hidden = false;
+    $("empty").textContent = "Saraksts nav pieejams.";
+    return;
+  }
+  render();
+})();
+</script>
+</body>
+</html>

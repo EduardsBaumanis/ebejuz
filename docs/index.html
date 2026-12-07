@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Nākamais ej.uz</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; background: #f4f4f2; color: #1c1c1c; }
+  header {
+    display: flex; align-items: center; gap: 16px; padding: 10px 16px;
+    background: #1d2a3a; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); z-index: 1;
+  }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: .2px; white-space: nowrap; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .current { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .current a { color: #9cc7ff; }
+  .status { font-size: 13px; color: #b9c3cf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status.error { color: #ffb4a8; }
+  .ghost {
+    padding: 7px 12px; border-radius: 6px; border: 1px solid #4a5a6e; background: transparent;
+    color: #fff; font: inherit; font-size: 14px; text-decoration: none; white-space: nowrap;
+  }
+  .ghost:hover { background: #2b3d55; }
+  .ghost[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  #next {
+    padding: 10px 20px; border: 0; border-radius: 8px; background: #f2b632; color: #1d1d1d;
+    font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; white-space: nowrap;
+  }
+  #next:hover { background: #ffc94d; }
+  #next:disabled { background: #8a8a8a; cursor: default; }
+  main { flex: 1; position: relative; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  .empty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; color: #5b6470; padding: 24px; line-height: 1.6;
+  }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; gap: 8px 12px; }
+    .info { order: 3; flex-basis: 100%; }
+    #blocked { margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ej.uz</div>
+  <div class="info">
+    <div class="current" id="current">Meklē saiti…</div>
+    <div class="status" id="status">&nbsp;</div>
+  </div>
+  <a class="ghost" id="blocked" href="blocked.html" target="_blank" rel="noopener"
+     title="Saites, kas darbojas, bet kuras nevar parādīt šajā lapā">Nerādāmās saites ↗</a>
+  <a class="ghost" id="newtab" target="_blank" rel="noopener noreferrer" aria-disabled="true">Atvērt jaunā cilnē ↗</a>
+  <button id="next" disabled>Nākamais ej.uz</button>
+</header>
+<main>
+  <div class="empty" id="empty">Ielādē…</div>
+  <iframe id="view" hidden referrerpolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const SEEN_KEY = "ejuz-seen";
+let links = [], deck = [], shown = 0;
+
+function setStatus(text, isError = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", isError);
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Links not seen yet come first (remembered in this browser), so reloading doesn't repeat them.
+function buildDeck() {
+  let seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"));
+  let fresh = links.filter(l => !seen.has(l.code));
+  if (fresh.length === 0) {  // seen everything: start over
+    seen = new Set();
+    localStorage.removeItem(SEEN_KEY);
+    fresh = links.slice();
+  }
+  deck = shuffle(fresh);
+}
+
+function markSeen(code) {
+  const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
+  seen.push(code);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* storage full: ignore */ }
+}
+
+function next() {
+  if (deck.length === 0) buildDeck();
+  const link = deck.pop();
+  markSeen(link.code);
+  shown++;
+
+  const cur = $("current");
+  cur.textContent = `ej.uz/${link.code} → `;
+  const a = document.createElement("a");
+  a.href = link.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = link.url;
+  cur.append(a);
+
+  $("newtab").href = link.url;
+  $("newtab").setAttribute("aria-disabled", "false");
+  $("empty").hidden = true;
+  $("view").hidden = false;
+  $("view").src = link.url;
+  setStatus(`Nejauša saite no ${links.length.toLocaleString("lv-LV")} pārbaudītām · šajā reizē apskatītas ${shown}`);
+}
+
+$("next").addEventListener("click", next);
+
+(async () => {
+  try {
+    const res = await fetch("links.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(res.status);
+    links = (await res.json()).links || [];
+  } catch (e) {
+    $("current").textContent = "Neizdevās ielādēt saišu sarakstu.";
+    $("empty").textContent = "Fails links.json nav atrasts. Izveido to ar build_links.py.";
+    setStatus("links.json: " + e.message, true);
+    return;
+  }
+  if (links.length === 0) {
+    $("current").textContent = "Saišu saraksts ir tukšs.";
+    $("empty").textContent = "Palaid build_links.py, lai atrastu saites.";
+    return;
+  }
+  $("next").disabled = false;
+  next();
+})();
+</script>
+</body>
+</html>
