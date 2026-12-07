@@ -1,6 +1,3 @@
-# Large generated lists and local state (not needed for the website)
+# Leftover local data from the old Python checker (not used by the website)
 *.csv
-*.csv.*
-build_checked.txt
 ejuz_state.json
-__pycache__/
