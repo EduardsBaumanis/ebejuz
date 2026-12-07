@@ -58,17 +58,18 @@
     <div class="title">Saites, kas darbojas, bet nerādās galvenajā lapā</div>
     <div class="status" id="status">&nbsp;</div>
   </div>
-  <input id="search" type="search" placeholder="Meklēt kodu" autocomplete="off" spellcheck="false">
+  <input id="search" type="search" placeholder="Meklēt kodu vai vietni" autocomplete="off" spellcheck="false">
   <a class="ghost" href="./">← Atpakaļ</a>
 </header>
 <main>
   <p class="note">
-    Šīs saites darbojas, bet galvenajā lapā tās nevar parādīt: lapa neļauj sevi rādīt citas
-    lapas rāmī vai darbojas tikai ar <code>http://</code>. Tās atveras jaunā cilnē.
+    Galvenā lapa šīs saites atrod un saglabā pati: ej.uz kods eksistē un vietne atbild, bet lapu
+    nevar parādīt galvenajā lapā (visbiežāk vietne aizliedz sevi rādīt citas lapas rāmī). Retumis
+    starp tām var būt arī lapa, kas vietnē vairs nav atrodama. Saites atveras jaunā cilnē.
     Saraksts tiek glabāts tikai šajā pārlūkā.
   </p>
   <table id="table">
-    <thead><tr><th>Saite</th><th>Saglabāta</th><th></th></tr></thead>
+    <thead><tr><th>Saite</th><th>Vietne</th><th>Atrasta</th><th></th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
   <div class="empty" id="empty" hidden></div>
@@ -83,10 +84,14 @@ const $ = id => document.getElementById(id);
 const n = v => v.toLocaleString("lv-LV");
 const dateFmt = new Intl.DateTimeFormat("lv-LV", { dateStyle: "medium", timeStyle: "short" });
 
+function hostOf(link) {
+  try { return new URL(link.target).hostname; } catch (e) { return ""; }
+}
+
 function render() {
   const links = Saved.all().reverse();  // newest first
   const q = $("search").value.trim().toLowerCase();
-  const shown = q ? links.filter(l => l.code.includes(q)) : links;
+  const shown = q ? links.filter(l => l.code.includes(q) || hostOf(l).includes(q)) : links;
 
   const frag = document.createDocumentFragment();
   for (const l of shown) {
@@ -97,6 +102,9 @@ function render() {
     a.href = ejuzUrl(l.code); a.target = "_blank"; a.rel = "noopener noreferrer";
     a.textContent = "ej.uz/" + l.code;
     link.append(a);
+
+    const site = document.createElement("td");
+    site.textContent = hostOf(l);
 
     const when = document.createElement("td");
     const d = new Date(l.saved);
@@ -109,7 +117,7 @@ function render() {
     del.addEventListener("click", () => { Saved.remove(l.code); render(); });
     actions.append(del);
 
-    tr.append(link, when, actions);
+    tr.append(link, site, when, actions);
     frag.append(tr);
   }
   $("rows").replaceChildren(frag);
@@ -122,7 +130,7 @@ function render() {
   $("empty").hidden = shown.length > 0;
   $("empty").textContent = links.length
     ? "Nekas neatbilst meklētajam."
-    : "Vēl nav saglabātu saišu. Galvenajā lapā spied “Darbojas, bet nerādās”, lai saiti pievienotu šeit.";
+    : "Vēl nav nevienas saites. Tās šeit parādās, kamēr galvenajā lapā tiek meklētas saites.";
 }
 
 $("search").addEventListener("input", render);
@@ -130,7 +138,7 @@ $("clear").addEventListener("click", () => {
   if (confirm("Dzēst visas saglabātās saites no šī pārlūka?")) { Saved.clear(); render(); }
 });
 $("export").addEventListener("click", () => {
-  const text = Saved.all().map(l => ejuzUrl(l.code)).join("\n") + "\n";
+  const text = Saved.all().map(l => [ejuzUrl(l.code), hostOf(l)].join("\t").trim()).join("\n") + "\n";
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   a.download = "ejuz-saites.txt";

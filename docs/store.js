@@ -1,15 +1,10 @@
-// Shared by index.html and blocked.html: random ej.uz codes and the saved-links list.
-//
-// A static page can't tell whether an ej.uz code exists or whether the target site
-// allows being shown in a frame: ej.uz sends no CORS headers, so the browser hides the
-// status code and the redirect target from JavaScript. The person looking at the page
-// decides, and links that work but don't show in the frame are saved in this browser
-// (localStorage).
+// Shared by index.html and blocked.html: random ej.uz codes and the list of links that
+// work but can't be shown in the main page. The list is kept in this browser (localStorage).
 
 const EJUZ = "https://ej.uz/";
 
-// ej.uz codes are case-insensitive. Codes with Latvian letters or - _ exist too, but far
-// fewer of them, so they're optional.
+// ej.uz codes are at least 4 characters long and case-insensitive. Codes with Latvian
+// letters or - _ exist too, but far fewer of them, so they're optional.
 const CHARS_BASIC = "abcdefghijklmnopqrstuvwxyz0123456789";
 const CHARS_EXTRA = "āčēģīķļņšūž-_";
 
@@ -43,10 +38,11 @@ const Saved = {
     return this.all().some(l => l.code === code);
   },
 
-  add(code) {
+  // target: the site the link leads to, e.g. "https://www.youtube.com", if known
+  add(code, target = "") {
     const list = this.all();
     if (!list.some(l => l.code === code)) {
-      list.push({ code, saved: new Date().toISOString() });
+      list.push({ code, target, saved: new Date().toISOString() });
       this.write(list);
     }
   },

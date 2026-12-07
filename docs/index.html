@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<!-- http:// links are opened over https:// (an https page can't show http:// pages); probe.html does the same -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
 <title>Nākamais ej.uz</title>
 <style>
   * { box-sizing: border-box; }
@@ -25,18 +27,20 @@
   select { padding: 7px 6px; background: #24344a; }
   .ghost:hover { background: #2b3d55; }
   .ghost:disabled { opacity: .4; cursor: default; background: transparent; }
-  .ghost.done { border-color: #5f9e6e; color: #b8e6c2; }
   label.check { font-size: 13px; color: #d4dbe3; white-space: nowrap; cursor: pointer; }
   #next {
     padding: 10px 20px; border: 0; border-radius: 8px; background: #f2b632; color: #1d1d1d;
     font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; white-space: nowrap;
   }
   #next:hover { background: #ffc94d; }
-  .hint {
-    padding: 6px 16px; font-size: 13px; color: #5b6470; background: #ebebe7; border-bottom: 1px solid #ddddd8;
-  }
+  #next:disabled { background: #c9c9c4; cursor: default; }
   main { flex: 1; position: relative; }
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; line-height: 1.6; color: #5b6470; background: #f4f4f2;
+  }
+  .overlay[hidden] { display: none; }
   @media (max-width: 900px) {
     header { flex-wrap: wrap; gap: 8px; }
     .info { order: -1; flex-basis: 100%; }
@@ -52,66 +56,85 @@
     <div class="status" id="status">&nbsp;</div>
   </div>
   <select id="length" title="Koda garums" aria-label="Koda garums">
-    <option value="2">2 simboli</option>
-    <option value="3">3 simboli</option>
     <option value="4" selected>4 simboli</option>
     <option value="5">5 simboli</option>
+    <option value="6">6 simboli</option>
   </select>
   <label class="check" title="Iekļaut ā č ē ģ ī ķ ļ ņ š ū ž - _ (šādu saišu ir daudz mazāk)">
     <input type="checkbox" id="extra"> ā č … - _
   </label>
-  <button class="ghost" id="back" disabled title="Iepriekšējā saite">←</button>
-  <button class="ghost" id="save" title="Saite darbojas jaunā cilnē, bet šeit netiek parādīta">Darbojas, bet nerādās</button>
+  <button class="ghost" id="back" disabled title="Iepriekšējā saite (taustiņš ←)">←</button>
+  <button class="ghost" id="save" hidden
+          title="Šis pārlūks nevar pats pārbaudīt, vai lapu var parādīt. Ja tā nerādās, bet jaunā cilnē darbojas, saglabā to.">Nerādās → saglabāt</button>
   <a class="ghost" id="newtab" target="_blank" rel="noopener noreferrer">Atvērt jaunā cilnē ↗</a>
-  <a class="ghost" id="list" href="blocked.html">Saglabātās (0)</a>
-  <button id="next" title="Taustiņš: → vai atstarpe">Nākamais ej.uz</button>
+  <a class="ghost" id="list" href="blocked.html" title="Saites, kas darbojas, bet kuras nevar parādīt šeit">Nerādāmās (0)</a>
+  <button id="next" title="Taustiņš → vai atstarpe">Nākamais ej.uz</button>
 </header>
-<div class="hint">
-  Pelēka lapa vai “atteica savienojumu” nozīmē, ka saite neeksistē vai lapa neļauj sevi rādīt šeit.
-  Atver to jaunā cilnē; ja tā darbojas, spied <b>Darbojas, bet nerādās</b>, lai to saglabātu.
-</div>
 <main>
   <iframe id="view" referrerpolicy="no-referrer" title="ej.uz saite"
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <div class="overlay" id="overlay" hidden></div>
 </main>
 <script src="store.js"></script>
+<script src="finder.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const visited = [];  // codes shown in this visit, for the back button
+const n = v => v.toLocaleString("lv-LV");
+const visited = [];  // links shown in this visit, for the back button
 let current = null;
 
-function show(code) {
-  current = code;
-  const url = ejuzUrl(code);
+const finder = new LinkFinder(
+  () => ({ length: Number($("length").value), withExtra: $("extra").checked }),
+  update);
 
+function show(link) {
+  current = link;
+  const url = ejuzUrl(link.code);
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-  a.textContent = "ej.uz/" + code;
-  $("current").replaceChildren(a);
+  a.textContent = "ej.uz/" + link.code;
+  $("current").replaceChildren(a, link.target ? " → " + new URL(link.target).hostname : "");
   $("newtab").href = url;
   $("view").src = url;
-  $("back").disabled = visited.length < 2;
-  history.replaceState(null, "", "#" + encodeURIComponent(code));
-  updateSaved();
+  $("overlay").hidden = true;
+  history.replaceState(null, "", "#" + encodeURIComponent(link.code));
+  update();
 }
 
-function updateSaved() {
-  const saved = Saved.has(current);
-  $("save").textContent = saved ? "Saglabāta ✓" : "Darbojas, bet nerādās";
-  $("save").classList.toggle("done", saved);
-  const n = Saved.all().length;
-  $("list").textContent = `Saglabātās (${n.toLocaleString("lv-LV")})`;
-  $("status").textContent = `Nejauši ģenerēta saite · šajā reizē apskatītas ${visited.length}`;
+function update() {
+  const s = finder.stats;
+  $("status").textContent = s.checked === 0 ? "Nejauši ģenerētas saites, kuras var parādīt šeit" :
+    `Pārbaudītas ${n(s.checked)} · neeksistē ${n(s.missing)} · nerādāmas ${n(s.blocked)}` +
+    ` · nedarbojas ${n(s.dead)}` + (s.errors ? ` · neizdevās pārbaudīt ${n(s.errors)}` : "");
+  $("list").textContent = `Nerādāmās (${n(Saved.all().length)})`;
+  // Only for links this browser couldn't check (Firefox, or a code typed into the address).
+  $("save").hidden = !current || !current.unverified;
+  if (current) $("save").textContent = Saved.has(current.code) ? "Saglabāta ✓" : "Nerādās → saglabāt";
+  $("back").disabled = visited.length < 2 || finder.searching;
+  $("next").disabled = finder.searching;
+  $("next").textContent = finder.searching ? "Meklē…" : "Nākamais ej.uz";
+  if (finder.searching) {
+    $("overlay").hidden = false;
+    $("overlay").textContent = `Meklē saiti, kuru var parādīt… (pārbaudītas ${n(s.checked)})`;
+  }
 }
 
-function next() {
-  const code = randomCode(Number($("length").value), $("extra").checked);
-  visited.push(code);
-  show(code);
+async function next() {
+  if (finder.searching) return;
+  const link = await finder.next();
+  if (link) {
+    visited.push(link);
+    show(link);
+  } else {
+    $("overlay").hidden = false;
+    $("overlay").textContent = `Pēc ${n(GIVE_UP_AFTER)} pārbaudēm neatradu nevienu saiti, kuru var parādīt. ` +
+      "Pārbaudi interneta savienojumu vai izvēlies īsāku kodu, un spied Nākamais ej.uz vēlreiz.";
+    update();
+  }
 }
 
 function back() {
-  if (visited.length < 2) return;
+  if (visited.length < 2 || finder.searching) return;
   visited.pop();
   show(visited[visited.length - 1]);
 }
@@ -119,22 +142,29 @@ function back() {
 $("next").addEventListener("click", next);
 $("back").addEventListener("click", back);
 $("save").addEventListener("click", () => {
-  if (!current) return;
-  if (Saved.has(current)) Saved.remove(current); else Saved.add(current);
-  updateSaved();
+  if (Saved.has(current.code)) Saved.remove(current.code); else Saved.add(current.code, current.target);
+  update();
 });
+$("length").addEventListener("change", () => finder.reset());
+$("extra").addEventListener("change", () => finder.reset());
 document.addEventListener("keydown", e => {
   if (e.target.closest("select, input, button, a")) return;
   if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); next(); }
   if (e.key === "ArrowLeft") { e.preventDefault(); back(); }
 });
-// Keep the counter right when links are saved or removed in another tab.
-window.addEventListener("storage", e => { if (e.key === Saved.KEY) updateSaved(); });
+// Keep the counter right when links are removed in the other page.
+window.addEventListener("storage", e => { if (e.key === Saved.KEY) update(); });
 
 // Start with the code from the address (#abcd) if there is one, so a link can be shared.
 let fromHash = "";
 try { fromHash = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase(); } catch (e) { /* bad #: ignore */ }
-if (fromHash) { visited.push(fromHash); show(fromHash); } else { next(); }
+if (fromHash) {
+  visited.push({ code: fromHash, target: "", unverified: true });
+  show(visited[0]);
+  finder.pump();  // have the next one ready
+} else {
+  next();
+}
 </script>
 </body>
 </html>

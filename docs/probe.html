@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<!--
+  Checks one ej.uz code; index.html loads this page in a hidden frame as probe.html#<code>.
+
+  ej.uz sends no CORS headers and Cross-Origin-Resource-Policy: same-origin, so JavaScript
+  can't read its status codes or redirects. The browser still lets this page find out:
+
+  1. An <object> fires "error" when the page can't be shown in a frame (X-Frame-Options,
+     CSP frame-ancestors), when it returns an error status (including ej.uz's own 404), or
+     when it doesn't load at all; and "load" when it can be shown.
+  2. Then a policy is added that lets frames load only ej.uz. When the code exists, ej.uz
+     redirects to another site, the browser blocks it and fires a "securitypolicyviolation"
+     event naming the site. A code that doesn't exist (404) loads without a redirect, so
+     there is no event. This has to come second: the policy would also block step 1.
+  3. If the page can't be shown, a request to the site's home page tells a working site
+     from a dead one.
+
+  upgrade-insecure-requests: http:// links are tried over https://, same as in index.html
+  (an https page can't show http:// pages).
+-->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<title>ej.uz pārbaude</title>
+</head>
+<body>
+<script>
+const code = decodeURIComponent(location.hash.slice(1));
+const url = "https://ej.uz/" + encodeURIComponent(code);
+
+// true if the page can be shown in a frame.
+function canShow() {
+  return new Promise(resolve => {
+    const obj = document.createElement("object");
+    obj.width = obj.height = 200;
+    obj.onload = () => resolve(true);
+    obj.onerror = () => resolve(false);
+    obj.data = url;
+    document.body.append(obj);
+    // Refusals and errors come with the response headers, so a page that is still loading
+    // after this long is just slow, not refused.
+    setTimeout(resolve, 8000, true);
+  });
+}
+
+// The site the code redirects to (e.g. "https://lv.wikipedia.org"), or null if the code isn't in use.
+function findTarget() {
+  const policy = document.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "frame-src https://ej.uz";
+  document.head.append(policy);
+
+  return new Promise(resolve => {
+    document.addEventListener("securitypolicyviolation", e => {
+      if (e.effectiveDirective === "frame-src") resolve(e.blockedURI);
+    });
+    const frame = document.createElement("iframe");
+    frame.onload = () => setTimeout(resolve, 500, null);  // the violation comes before load
+    frame.src = url;
+    document.body.append(frame);
+    setTimeout(resolve, 15000, undefined);                // no answer at all
+  });
+}
+
+async function siteResponds(target) {
+  try {
+    await fetch(target + "/", { mode: "no-cors", credentials: "omit", signal: AbortSignal.timeout(8000) });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function check() {
+  const shows = await canShow();
+  document.body.replaceChildren();  // stop whatever the checked page is doing (sound, video...)
+  const target = await findTarget();
+  if (target === undefined) return { result: "error" };
+  if (target === null) return { result: "missing" };
+  // Firefox reports ej.uz itself instead of the site, and its <object> never loads ej.uz
+  // links, so all it can tell is that the code exists.
+  if (new URL(target).hostname === "ej.uz") return { result: "unknown" };
+  if (shows) return { result: "show", target };
+  return { result: (await siteResponds(target)) ? "blocked" : "dead", target };
+}
+
+check().then(answer => {
+  document.body.replaceChildren();
+  parent.postMessage({ probe: code, ...answer }, "*");
+});
+</script>
+</body>
+</html>
