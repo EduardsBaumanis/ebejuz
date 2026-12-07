@@ -55,11 +55,6 @@
     <div class="current" id="current">&nbsp;</div>
     <div class="status" id="status">&nbsp;</div>
   </div>
-  <select id="length" title="Koda garums" aria-label="Koda garums">
-    <option value="4" selected>4 simboli</option>
-    <option value="5">5 simboli</option>
-    <option value="6">6 simboli</option>
-  </select>
   <label class="check" title="Iekļaut ā č ē ģ ī ķ ļ ņ š ū ž - _ (šādu saišu ir daudz mazāk)">
     <input type="checkbox" id="extra"> ā č … - _
   </label>
@@ -84,7 +79,7 @@ const visited = [];  // links shown in this visit, for the back button
 let current = null;
 
 const finder = new LinkFinder(
-  () => ({ length: Number($("length").value), withExtra: $("extra").checked }),
+  () => ({ withExtra: $("extra").checked }),
   update);
 
 function show(link) {
@@ -128,7 +123,7 @@ async function next() {
   } else {
     $("overlay").hidden = false;
     $("overlay").textContent = `Pēc ${n(GIVE_UP_AFTER)} pārbaudēm neatradu nevienu saiti, kuru var parādīt. ` +
-      "Pārbaudi interneta savienojumu vai izvēlies īsāku kodu, un spied Nākamais ej.uz vēlreiz.";
+      "Pārbaudi interneta savienojumu un spied Nākamais ej.uz vēlreiz.";
     update();
   }
 }
@@ -145,7 +140,6 @@ $("save").addEventListener("click", () => {
   if (Saved.has(current.code)) Saved.remove(current.code); else Saved.add(current.code, current.target);
   update();
 });
-$("length").addEventListener("change", () => finder.reset());
 $("extra").addEventListener("change", () => finder.reset());
 document.addEventListener("keydown", e => {
   if (e.target.closest("select, input, button, a")) return;

@@ -2,9 +2,9 @@
 
 A static website (GitHub Pages, served from `docs/`) that shows random [ej.uz](https://ej.uz) short links.
 
-- **`docs/index.html`**: generates random codes in JavaScript (4–6 characters, ej.uz's minimum is 4;
-  Latvian letters and `- _` optional), skips the ones that don't exist or can't be shown, and opens the
-  first good one in a frame. The next link is looked for in the background, so **Nākamais ej.uz**
+- **`docs/index.html`**: generates random 4-character codes in JavaScript (ej.uz's shortest, and
+  the only length where many codes are in use; Latvian letters and `- _` optional), skips the ones
+  that don't exist or can't be shown, and opens the first good one in a frame. The next link is looked for in the background, so **Nākamais ej.uz**
   (or → / space) is usually instant; ← goes back. The current code is kept in the address (`#abcd`).
 - **`docs/blocked.html`**: links found along the way that work but can't be shown in the frame,
   with the site they lead to. Kept in the browser's `localStorage`; can be downloaded as a text file.

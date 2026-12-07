@@ -35,7 +35,7 @@ function checkCode(code) {
 }
 
 class LinkFinder {
-  // options(): { length, withExtra }, read each time a new code is made
+  // options(): { withExtra }, read each time a new code is made
   // onChange(): called whenever stats or the ready list change
   constructor(options, onChange) {
     this.options = options;
@@ -100,8 +100,7 @@ class LinkFinder {
   async start() {
     this.running++;
     const generation = this.generation;
-    const { length, withExtra } = this.options();
-    const answer = await checkCode(randomCode(length, withExtra));
+    const answer = await checkCode(randomCode(this.options().withExtra));
     this.running--;
     this.count(answer);
     const found = answer.result === "show" || answer.result === "unknown";

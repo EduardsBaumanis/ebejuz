@@ -3,14 +3,17 @@
 
 const EJUZ = "https://ej.uz/";
 
-// ej.uz codes are at least 4 characters long and case-insensitive. Codes with Latvian
-// letters or - _ exist too, but far fewer of them, so they're optional.
+// ej.uz codes are case-insensitive. Only 4 characters: ej.uz's shortest, and the only length
+// with many codes in use (about half of a-z0-9 codes exist; in a sample of 320 random 5- and
+// 6-character codes, none did). Codes with Latvian letters or - _ exist too, but far fewer
+// of them, so they're optional.
+const CODE_LENGTH = 4;
 const CHARS_BASIC = "abcdefghijklmnopqrstuvwxyz0123456789";
 const CHARS_EXTRA = "āčēģīķļņšūž-_";
 
-function randomCode(length, withExtra) {
+function randomCode(withExtra) {
   const chars = [...(withExtra ? CHARS_BASIC + CHARS_EXTRA : CHARS_BASIC)];
-  const values = crypto.getRandomValues(new Uint32Array(length));
+  const values = crypto.getRandomValues(new Uint32Array(CODE_LENGTH));
   return Array.from(values, v => chars[v % chars.length]).join("");
 }
 
